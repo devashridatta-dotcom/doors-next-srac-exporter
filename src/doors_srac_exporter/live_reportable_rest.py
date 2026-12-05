@@ -109,7 +109,9 @@ def fetch_live(config: dict[str, Any], output_dir: str | Path) -> dict[str, Any]
     destination = Path(output_dir)
     destination.mkdir(parents=True, exist_ok=True)
     pages: list[dict[str, Any]] = []
-    next_url: str | None = str(first_url)
+    # elmclient may return an application-relative URI; normalize it before
+    # applying the cross-origin paging guard.
+    next_url: str | None = urljoin(settings["baseUrl"] + "/", str(first_url))
 
     for number in range(1, settings["maxPages"] + 1):
         if not next_url:
