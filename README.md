@@ -11,48 +11,32 @@ binds it to an explicit product and software-component identity.
 
 ## Architecture
 
-The project has two distinct stages:
+The workflow has three stages:
 
-1. **Live raw capture (v0.3.0):** bounded, read-only Reportable REST retrieval
-   using the community-maintained IBM ELM Python Client. It preserves raw XML
-   pages and SHA-256 hashes. It does not claim IBM support or endorsement.
-2. **Normalized SRAC conversion:** converts a deployment-normalized JSON
-   response into the SRAC interchange document. The operator-selected
-   configuration is compared with configuration metadata in that normalized
-   response, and mismatches fail closed.
+1. **Live raw capture:** bounded, read-only Reportable REST retrieval using the
+   community-maintained IBM ELM Python Client. Raw XML pages and SHA-256 hashes
+   are preserved. This is not an IBM-supported or IBM-endorsed integration.
+2. **Configurable XML normalization:** a namespace-agnostic, mapping-driven
+   parser converts captured XML into the normalized JSON shape. Field and
+   configuration selectors must be mapped against the actual deployment
+   response; unknown fields are never guessed.
+3. **SRAC conversion:** the existing exporter validates the explicitly
+   selected configuration, product/component identity, safety-relevance
+   outcome, decision status, and evidence provenance before producing SRAC.
 
-The live capture intentionally does not yet infer configuration metadata or
-map deployment-specific XML fields. A real deployment's XML must be inspected
-and mapped before it can be passed to the normalized converter. See
-[docs/live-reportable-rest.md](docs/live-reportable-rest.md).
-
-The exporter does not query OSLC RM or discover configurations. The operator
-selects the configuration and supplies a Reportable REST request path already
-verified for that deployment.
+See [XML normalization](docs/xml-normalization.md) and
+[live capture](docs/live-reportable-rest.md).
 
 ## Offline demonstrator
 
-The offline fixture workflow produces source URLs, artifact identity,
-revision, project area, configuration context, component pURL/version/digest,
-externally authored safety-relevance outcome, review data, rationale,
-traceability references, and a digest of the normalized source response.
-
-Run the demonstrator:
+Run the normalized fixture workflow:
 
 ```powershell
-python -m doors_srac_exporter `
-  --config config.example.json `
-  --input fixtures/reportable-rest-response.json `
-  --output srac-export.json
-```
-
-Validate the output:
-
-```powershell
+python -m doors_srac_exporter --config config.example.json --input fixtures/reportable-rest-response.json --output srac-export.json
 python -m doors_srac_exporter --validate srac-export.json
 ```
 
-## Live Reportable REST capture
+## Live workflow
 
 Install the optional ELM client dependency:
 
@@ -60,19 +44,25 @@ Install the optional ELM client dependency:
 python -m pip install -e ".[elm]"
 ```
 
-Copy live.example.json to a private local configuration file, set the ELM
-server origin, a deployment-verified Reportable REST request path, and the
-explicitly selected configuration URI. Set ELM_USERNAME and ELM_PASSWORD in
-the environment, then run:
+Set credentials in environment variables, copy `live.example.json` to a
+private local file, and configure a deployment-verified request path and
+selected configuration URI:
 
 ```bash
 doors-srac-fetch --config live.local.json --output-dir capture/
 ```
 
-The command writes raw XML pages and a manifest with per-page SHA-256 hashes.
-Configuration verification remains pending until a deployment-specific
-normalizer reads the actual response metadata. Raw capture is not itself an
-SRAC interchange document.
+Then adapt `xml-mapping.example.json` to the actual XML response and run:
+
+```bash
+doors-srac-normalize-xml --config xml-mapping.local.json --input-dir capture/ --output normalized.json
+doors-srac-export --config config.local.json --input normalized.json --output srac-export.json
+```
+
+The normalizer fails closed when configuration metadata is absent, conflicts
+across pages, or does not match the operator-selected configuration. Required
+artifact selectors are explicit. The included XML unit-test fixture is
+synthetic and is not represented as an IBM-captured response.
 
 ## Tests
 
@@ -85,16 +75,16 @@ python -m unittest discover -s tests -v
 - Use an organization-approved, least-privilege read-only identity.
 - Never commit credentials, tokens, or real lifecycle records.
 - Keep TLS verification enabled.
-- Scope Reportable REST requests narrowly and limit page counts; Reportable
-  REST can impose significant load on an ELM server.
-- Pin exports to a selected stream or baseline and verify returned
-  configuration metadata before SRAC generation.
+- Scope Reportable REST requests narrowly and limit page counts; broad exports
+  can impose significant load on an ELM server.
+- Verify that the query is pinned to the intended stream or baseline.
 - Source URLs and evidence links remain subject to DOORS Next access controls.
 
 ## Status
 
-The offline converter is a reference implementation. The v0.3.0 live feature
-is a raw capture adapter, not a fully validated end-to-end IBM deployment
-integration. A deployment-specific XML normalizer and live environment test
-are still required. This project is not an IBM product integration and is
-not endorsed or supported by IBM.
+This is a reference implementation, not an IBM product integration. The
+capture adapter and configurable XML parser are implemented, but the mapping
+file must be tailored to a real deployment and validated against its actual
+response before production use. Approval/reviewer fields are transported only
+when explicitly mapped; their semantics and authority must be verified by the
+deployment owner.
