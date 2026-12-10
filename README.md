@@ -1,5 +1,7 @@
 # DOORS Next SRAC Exporter
 
+> The [IBM DOORS Next adapter](https://github.com/SRAC-Project/srac-adapters/tree/main/adapters/ibm-doors-next) has moved to `adapters/ibm-doors-next/` in `SRAC-Project/srac-adapters`. For current source, installation instructions, and updates, use the new location.
+
 A read-only reference exporter for converting selected IBM Engineering
 Requirements Management / DOORS Next lifecycle records into a portable
 Safety Relevance Assertion Capability (SRAC) interchange document.
